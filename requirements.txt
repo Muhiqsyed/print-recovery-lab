@@ -1,0 +1,1 @@
+# No Python dependencies; the app runs in the browser.

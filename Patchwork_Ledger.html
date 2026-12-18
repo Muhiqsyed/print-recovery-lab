@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patchwork Ledger | Print recovery</title>
+<style>
+:root{color-scheme:light;--ink:#19283b;--muted:#506076;--surface:#fff;--paper:#edf2f7;--line:#c6d1df;--accent:#165a43;--ok:#215941;--missing:#8b300b;--warn:#764b06}*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:25px 16px 38px}header{border-bottom:1px solid var(--line);padding:12px 0 16px;margin-bottom:20px}
+h1{font:700 clamp(37px,8vw,68px)/1 Georgia,serif;letter-spacing:-.045em;margin:5px 0 9px}
+h2{font:700 25px/1.2 Georgia,serif;margin:0 0 8px}h3{font-size:16px;line-height:1.3;margin:0}
+p{margin:6px 0 12px}small,.hint{color:var(--muted);font-size:13px}p.lede{max-width:64ch;margin:0}
+.tag{display:inline-block;color:#234963;font:700 12px/1.2 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.32fr);gap:14px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:17px}
+.fields,.stats,.compare{display:grid;gap:8px}.fields,.compare{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+label{font-weight:700;display:block;margin-top:8px}input,textarea{display:block;width:100%;border:1px solid #9cacc0;border-radius:6px;background:#f9fbfd;color:var(--ink);font:15px ui-monospace,monospace;padding:8px}textarea{resize:vertical;min-height:80px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+button{padding:9px 11px;border-radius:7px;background:var(--accent);color:white;border:1px solid var(--accent);font:700 14px system-ui,sans-serif;cursor:pointer}
+button.secondary{background:white;color:var(--accent)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #bc5c1e;outline-offset:2px}
+#verdictBox{color:white;background:#203b54;border-color:#203b54;margin-bottom:12px}#verdictBox .tag{color:#c3d9ee}#verdictBox p{margin:7px 0 0}#verdictBox h2{font-size:clamp(22px,4vw,34px);margin-top:5px}
+.stat,.plan{border:1px solid #d6e0eb;border-radius:8px;background:#f9fbfd;padding:9px 10px}.stat strong{display:block;font-size:23px;line-height:1.1}
+.explain{margin:14px 0 6px}.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;margin-bottom:8px}.chip{font:700 13px ui-monospace,monospace;border:1px solid #bdd3c6;border-radius:4px;text-align:center;color:var(--ok);background:#e9f5ed;padding:4px 2px;overflow-wrap:anywhere}
+.chip.missing{color:var(--missing);background:#ffe8df;border-color:#d9a393}.chip.repeat{color:var(--warn);background:#fff3d8;border-color:#d7bc80}
+.compare{margin-top:12px}.plan.optimized{background:#edf8f1;border-color:#b6d5c5}.plan p{margin:4px 0}.plan ul{padding-left:18px;margin:6px 0 0;overflow-wrap:anywhere}.cost{font:700 22px Georgia,serif}
+.error{color:#8c241d;background:#fbeae8;border-radius:5px;padding:7px}.note{margin:14px 0 0;color:var(--muted);font-size:13px}
+@media(max-width:720px){.layout{grid-template-columns:minmax(0,1fr)}}@media(max-width:375px){.compare{grid-template-columns:minmax(0,1fr)}}
+[hidden]{display:none!important}
+</style></head>
+<body><main>
+<header><span class="tag">Print shop / batch recovery</span><h1>Patchwork Ledger</h1>
+<p class="lede">Find the numbered badges that didn’t make it into the order. Compare separate reprint jobs with a lower-cost plan that stays within your surplus limit.</p></header>
+<div class="layout">
+<section class="card"><h2>Order and receipts</h2>
+<form id="job" novalidate>
+<div class="fields"><label>First badge<input id="first" type="number" inputmode="numeric"></label><label>Last badge<input id="last" type="number" inputmode="numeric"></label></div>
+<label for="receipts">Receipt batches</label><textarea id="receipts" rows="4" spellcheck="false" aria-describedby="receiptHelp"></textarea>
+<small id="receiptHelp">One batch per line. Separate numbers with commas or spaces.</small>
+<div class="fields"><label>Setup cost per run<input id="setup" type="number" inputmode="numeric"></label><label>Cost per badge<input id="badge" type="number" inputmode="numeric"></label></div>
+<label>Maximum surplus badges<input id="budget" type="number" inputmode="numeric"></label>
+<div class="actions"><button type="submit">Compare reprint plans</button><button type="button" class="secondary" id="sample">Reset sample</button></div>
+<p role="alert" id="error" class="error" hidden></p>
+</form></section>
+<section id="results" hidden aria-label="Reprint results">
+<div id="verdictBox" class="card" role="status"><span class="tag">Reprint decision</span><h2 id="verdict"></h2><p id="summary"></p></div>
+<div class="card"><h2>Receipt check</h2><div id="stats" class="stats"></div>
+<p class="hint explain">✓ Received &nbsp; · &nbsp; × Missing &nbsp; · &nbsp; * Repeated receipt</p><div id="chips" class="chips" aria-label="Badge-by-badge receipt status"></div><p id="exceptions"></p>
+<h2>Run list</h2><p class="hint">Each run prints every number in its range, including any surplus. Costs are in the units you enter.</p><div class="compare"><section id="baseline" class="plan"></section><section id="optimized" class="plan optimized"></section></div>
+<div class="actions"><button type="button" class="secondary" id="csv">Download run list (CSV)</button></div></div></section></div>
+<p class="note">Prototype for synthetic numeric receipts. No equipment integration or personal data. All calculations stay in this browser.</p>
+</main><script>(function (factory) {
+  const api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else globalThis.Patchwork = api;
+})(function () {
+  "use strict";
+  const MAX_ORDER=160, MAX_ID=999999, MAX_RECEIPTS=1000;
+  function integer(value, label, min, max) {
+    const raw=String(value).trim(), n=Number(raw);
+    if(!/^\d+$/.test(raw)||!Number.isSafeInteger(n)||n<min||n>max)
+      throw new Error(label+" must be a whole number from "+min+" to "+max+".");
+    return n;
+  }
+  function reconcile(input) {
+    const first=integer(input.first,"First badge",1,MAX_ID), last=integer(input.last,"Last badge",first,MAX_ID);
+    if(last-first+1>MAX_ORDER)throw new Error("An order can contain at most "+MAX_ORDER+" badges.");
+    const batches=String(input.receipts??"").trim().split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const found=new Set(), repeated=new Set(), outside=new Set();
+    let duplicates=0, outOfRange=0, total=0;
+    for(let i=0;i<batches.length;i++){
+      const tokens=batches[i].split(/[\s,]+/);
+      for(const token of tokens){
+        const id=integer(token,"Receipt batch "+(i+1)+" badge",1,MAX_ID);
+        if(++total>MAX_RECEIPTS)throw new Error("Use no more than "+MAX_RECEIPTS+" receipt numbers.");
+        if(id<first||id>last){outOfRange++;outside.add(id);continue;}
+        if(found.has(id)){duplicates++;repeated.add(id);}
+        found.add(id);
+      }
+    }
+    const missing=[];
+    for(let id=first;id<=last;id++)if(!found.has(id))missing.push(id);
+    return {first,last,missing,duplicates,repeated:[...repeated].sort((a,b)=>a-b),outOfRange,outside:[...outside].sort((a,b)=>a-b),total,foundCount:found.size,batches:batches.length};
+  }
+  function optimize(missing, settings) {
+    const budget=integer(settings.budget,"Surplus cap",0,MAX_ORDER);
+    const setup=integer(settings.setup,"Setup cost",0,9999);
+    const badge=integer(settings.badge,"Cost per badge",0,9999);
+    if(!Array.isArray(missing)||missing.length>MAX_ORDER||
+       missing.some((id,i)=>!Number.isSafeInteger(id)||id<1||id>MAX_ID||(i&&id<=missing[i-1]))||
+       (missing.length&&missing[missing.length-1]-missing[0]+1>MAX_ORDER))
+      throw new Error("Missing badges must be sorted, unique whole numbers spanning at most "+MAX_ORDER+" badges.");
+    const n=missing.length;
+    const baseline=[];
+    for(const id of missing) {
+      const end=baseline[baseline.length-1];
+      if(end&&id===end.to+1){end.to=id;end.missing++;}
+      else baseline.push({from:id,to:id,missing:1,surplus:0});
+    }
+    function result(runs,surplus){
+      return {runs,surplus,printed:n+surplus,cost:runs.length*setup+(n+surplus)*badge};
+    }
+    // dp[i][extra] = minimum runs that cover the first i missing IDs with exactly extra reprints.
+    // Every useful run can be trimmed to its first and last missing badge. Such runs
+    // can be ordered and made nonoverlapping; in sorted order they partition missing IDs.
+    const dp=Array.from({length:n+1},()=>Array(budget+1).fill(null));
+    dp[0][0]={count:0};
+    for(let i=0;i<n;i++){
+      for(let j=i;j<n;j++){
+        const surplus=missing[j]-missing[i]-(j-i);
+        if(surplus>budget)break;
+        for(let old=0;old+surplus<=budget;old++){
+          const prev=dp[i][old];
+          if(!prev)continue;
+          const next=dp[j+1][old+surplus], count=prev.count+1;
+          if(!next||count<next.count)dp[j+1][old+surplus]={count,i,old,surplus};
+        }
+      }
+    }
+    let best=0, bestCost=Infinity;
+    for(let extra=0;extra<=budget;extra++){
+      const state=dp[n][extra];
+      if(!state)continue;
+      const cost=state.count*setup+(n+extra)*badge;
+      // Scan from least surplus; that wins ties, after which dp already minimizes runs.
+      if(cost<bestCost){bestCost=cost;best=extra;}
+    }
+    const runs=[];
+    for(let i=n, extra=best;i>0;){
+      const step=dp[i][extra];
+      runs.push({from:missing[step.i],to:missing[i-1],missing:i-step.i,surplus:step.surplus});
+      i=step.i;extra=step.old;
+    }
+    return {baseline:result(baseline,0),plan:result(runs.reverse(),best)};
+  }
+  return {reconcile,optimize};
+});</script><script>"use strict";
+const get=id=>document.getElementById(id);
+const fields=["first","last","receipts","budget","setup","badge"];
+let exportPlan=null;
+function add(parent,tag,value,cls) {
+  const e=document.createElement(tag);
+  if(value!==undefined)e.textContent=value;
+  if(cls)e.className=cls;
+  parent.append(e);return e;
+}
+function stat(parent,n,label) {
+  const box=add(parent,"div",undefined,"stat");add(box,"strong",n);add(box,"span",label);
+}
+function plural(n,one,many){return n+" "+(n===1?one:many);}
+function showPlan(target,title,result) {
+  target.replaceChildren();
+  add(target,"h3",title);
+  add(target,"p","Cost "+result.cost,"cost");
+  add(target,"p",plural(result.runs.length,"run","runs")+" · "+result.printed+" printed · "+result.surplus+" surplus");
+  if(!result.runs.length){add(target,"p","Nothing to reprint.");return;}
+  const list=add(target,"ul");
+  for(const r of result.runs)add(list,"li",(r.from===r.to?r.from:r.from+"–"+r.to)+(r.surplus?" ("+r.surplus+" surplus)":""));
+}
+function analyze(){
+  const input=Object.fromEntries(fields.map(k=>[k,get(k).value]));
+  try{
+    const audit=Patchwork.reconcile(input), {baseline,plan}=Patchwork.optimize(audit.missing,input);
+    exportPlan=plan;
+    get("error").hidden=true;get("results").hidden=false;
+    const saved=baseline.cost-plan.cost;
+    get("verdict").textContent=!audit.missing.length?"No badges need reprinting":saved>0?"Save "+saved+" cost units":"Separate runs already minimize cost";
+    get("summary").textContent=plural(baseline.runs.length,"original run","original runs")+" → "+
+      plural(plan.runs.length,"planned run","planned runs")+". "+plan.surplus+" surplus against a cap of "+Number(input.budget)+".";
+    const stats=get("stats"),chips=get("chips");stats.replaceChildren();chips.replaceChildren();
+    stat(stats,audit.foundCount,"Unique received");stat(stats,audit.missing.length,"Missing");
+    stat(stats,audit.duplicates,"Duplicate receipts");stat(stats,audit.outOfRange,"Outside order");
+    const missing=new Set(audit.missing),repeated=new Set(audit.repeated);
+    for(let id=audit.first;id<=audit.last;id++){
+      const kind=missing.has(id)?"missing":repeated.has(id)?"repeat":"received";
+      add(chips,"span",({missing:"× ",repeat:"* ",received:"✓ "})[kind]+id,"chip "+kind);
+    }
+    const exceptions=[];
+    if(audit.repeated.length)exceptions.push("Repeated: "+audit.repeated.join(", ")+".");
+    if(audit.outside.length)exceptions.push("Outside order: "+audit.outside.join(", ")+".");
+    get("exceptions").textContent=exceptions.join(" ");
+    showPlan(get("baseline"),"Separate reprints",baseline);
+    showPlan(get("optimized"),"Lowest-cost plan",plan);
+    get("csv").hidden=!plan.runs.length;
+  }catch(e){
+    exportPlan=null;get("results").hidden=true;get("error").textContent=e.message;get("error").hidden=false;
+  }
+}
+function reset() {
+  const sample={first:101,last:118,receipts:"101, 102, 104, 106, 107, 108\n111, 113, 114, 115, 116, 118\n104, 116, 125",budget:3,setup:10,badge:2};
+  for(const k of fields)get(k).value=sample[k];
+  analyze();
+}
+get("job").addEventListener("submit",e=>{e.preventDefault();analyze();});
+get("job").addEventListener("input",()=>{exportPlan=null;get("results").hidden=true;get("error").hidden=true;});
+get("sample").addEventListener("click",reset);
+get("csv").addEventListener("click",()=>{
+  if(!exportPlan||!exportPlan.runs.length)return;
+  const rows=[["run","start_badge","end_badge","missing_badges","surplus_badges"],...exportPlan.runs.map((r,i)=>[i+1,r.from,r.to,r.missing,r.surplus])];
+  const url=URL.createObjectURL(new Blob([rows.map(r=>r.join(",")).join("\r\n")+"\r\n"],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download="patchwork-reprints.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+reset();</script></body></html>

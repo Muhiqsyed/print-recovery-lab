@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patchwork Ledger | Print recovery</title>
+<style>
+:root{color-scheme:light;--ink:#19283b;--muted:#506076;--surface:#fff;--paper:#edf2f7;--line:#c6d1df;--accent:#165a43;--ok:#215941;--missing:#8b300b;--warn:#764b06}*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:25px 16px 38px}header{border-bottom:1px solid var(--line);padding:12px 0 16px;margin-bottom:20px}
+h1{font:700 clamp(37px,8vw,68px)/1 Georgia,serif;letter-spacing:-.045em;margin:5px 0 9px}
+h2{font:700 25px/1.2 Georgia,serif;margin:0 0 8px}h3{font-size:16px;line-height:1.3;margin:0}
+p{margin:6px 0 12px}small,.hint{color:var(--muted);font-size:13px}p.lede{max-width:64ch;margin:0}
+.tag{display:inline-block;color:#234963;font:700 12px/1.2 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.32fr);gap:14px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:17px}
+.fields,.stats,.compare{display:grid;gap:8px}.fields,.compare{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+label{font-weight:700;display:block;margin-top:8px}input,textarea{display:block;width:100%;border:1px solid #9cacc0;border-radius:6px;background:#f9fbfd;color:var(--ink);font:15px ui-monospace,monospace;padding:8px}textarea{resize:vertical;min-height:80px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+button{padding:9px 11px;border-radius:7px;background:var(--accent);color:white;border:1px solid var(--accent);font:700 14px system-ui,sans-serif;cursor:pointer}
+button.secondary{background:white;color:var(--accent)}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #bc5c1e;outline-offset:2px}
+#verdictBox{color:white;background:#203b54;border-color:#203b54;margin-bottom:12px}#verdictBox .tag{color:#c3d9ee}#verdictBox p{margin:7px 0 0}#verdictBox h2{font-size:clamp(22px,4vw,34px);margin-top:5px}
+.stat,.plan{border:1px solid #d6e0eb;border-radius:8px;background:#f9fbfd;padding:9px 10px}.stat strong{display:block;font-size:23px;line-height:1.1}
+.explain{margin:14px 0 6px}.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:5px;margin-bottom:8px}.chip{font:700 13px ui-monospace,monospace;border:1px solid #bdd3c6;border-radius:4px;text-align:center;color:var(--ok);background:#e9f5ed;padding:4px 2px;overflow-wrap:anywhere}
+.chip.missing{color:var(--missing);background:#ffe8df;border-color:#d9a393}.chip.repeat{color:var(--warn);background:#fff3d8;border-color:#d7bc80}
+.compare{margin-top:12px}.plan.optimized{background:#edf8f1;border-color:#b6d5c5}.plan p{margin:4px 0}.plan ul{padding-left:18px;margin:6px 0 0;overflow-wrap:anywhere}.cost{font:700 22px Georgia,serif}
+.error{color:#8c241d;background:#fbeae8;border-radius:5px;padding:7px}.note{margin:14px 0 0;color:var(--muted);font-size:13px}
+@media(max-width:720px){.layout{grid-template-columns:minmax(0,1fr)}}@media(max-width:375px){.compare{grid-template-columns:minmax(0,1fr)}}
+[hidden]{display:none!important}
+</style></head>
+<body><main>
+<header><span class="tag">Print shop / batch recovery</span><h1>Patchwork Ledger</h1>
+<p class="lede">Find the numbered badges that didn’t make it into the order. Compare separate reprint jobs with a lower-cost plan that stays within your surplus limit.</p></header>
+<div class="layout">
+<section class="card"><h2>Order and receipts</h2>
+<form id="job" novalidate>
+<div class="fields"><label>First badge<input id="first" type="number" inputmode="numeric"></label><label>Last badge<input id="last" type="number" inputmode="numeric"></label></div>
+<label for="receipts">Receipt batches</label><textarea id="receipts" rows="4" spellcheck="false" aria-describedby="receiptHelp"></textarea>
+<small id="receiptHelp">One batch per line. Separate numbers with commas or spaces.</small>
+<div class="fields"><label>Setup cost per run<input id="setup" type="number" inputmode="numeric"></label><label>Cost per badge<input id="badge" type="number" inputmode="numeric"></label></div>
+<label>Maximum surplus badges<input id="budget" type="number" inputmode="numeric"></label>
+<div class="actions"><button type="submit">Compare reprint plans</button><button type="button" class="secondary" id="sample">Reset sample</button></div>
+<p role="alert" id="error" class="error" hidden></p>
+</form></section>
+<section id="results" hidden aria-label="Reprint results">
+<div id="verdictBox" class="card" role="status"><span class="tag">Reprint decision</span><h2 id="verdict"></h2><p id="summary"></p></div>
+<div class="card"><h2>Receipt check</h2><div id="stats" class="stats"></div>
+<p class="hint explain">✓ Received &nbsp; · &nbsp; × Missing &nbsp; · &nbsp; * Repeated receipt</p><div id="chips" class="chips" aria-label="Badge-by-badge receipt status"></div><p id="exceptions"></p>
+<h2>Run list</h2><p class="hint">Each run prints every number in its range, including any surplus. Costs are in the units you enter.</p><div class="compare"><section id="baseline" class="plan"></section><section id="optimized" class="plan optimized"></section></div>
+<div class="actions"><button type="button" class="secondary" id="csv">Download run list (CSV)</button></div></div></section></div>
+<p class="note">Prototype for synthetic numeric receipts. No equipment integration or personal data. All calculations stay in this browser.</p>
+</main><script src="planner.js"></script><script src="ui.js"></script></body></html>
